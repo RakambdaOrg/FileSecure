@@ -103,7 +103,7 @@ application {
 
 jib {
     from {
-        image = "azul/zulu-openjdk-alpine:26-jre-headless"
+        image = "azul/zulu-openjdk-alpine:27-jre-headless"
         platforms {
             platform {
                 os = "linux"
