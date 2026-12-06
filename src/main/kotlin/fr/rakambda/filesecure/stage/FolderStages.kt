@@ -16,7 +16,7 @@ data class FolderCanonical(
 		val firstElement = relative.getName(0).toString()
 
 		var canonical = item.outputBase
-		for(index in 0 until elementCount){
+		for(index in 0..<elementCount){
 			val part = firstElement.getOrNull(index)?.toString()?.lowercase()
 			canonical = canonical.resolve(if(part == null || part in FORBIDDEN_PARTS) UNKNOWN_PART else part)
 		}
