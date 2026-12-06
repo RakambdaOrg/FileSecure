@@ -19,7 +19,7 @@ assertj-core-version = "3.27.7"
 json-schema-validator-version = "3.0.9"
 
 shadow-version = "9.6.1"
-jib-version = "3.5.4"
+jib-version = "3.5.5"
 
 [libraries]
 coroutines = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-core", version.ref = "coroutines-version" }
