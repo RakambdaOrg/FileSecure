@@ -175,7 +175,7 @@ class ConsoleProgressReporter(terminal: Terminal = stdoutTerminal()) : ProgressR
 		}
 	}
 
-	private fun refresh(last: Boolean) = synchronized(lock) {
+	private fun refresh(last: Boolean): Unit = synchronized(lock) {
 		// A refresh running while the reporter closes would draw the bars again
 		if(closed){
 			return
