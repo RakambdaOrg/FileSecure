@@ -44,7 +44,7 @@ class ConsoleProgressReporterTest{
 		val recorder = TerminalRecorder(width = 120)
 
 		ConsoleProgressReporter(Terminal(terminalInterface = recorder)).use { progress ->
-			(0 until threads).map { thread ->
+			(0..<threads).map { thread ->
 				thread {
 					repeat(iterations) { iteration ->
 						progress.fileFound()
