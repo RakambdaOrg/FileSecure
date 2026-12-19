@@ -1,17 +1,23 @@
 package fr.rakambda.filesecure.config
 
-import com.fasterxml.jackson.core.JsonLocation
-import com.fasterxml.jackson.core.io.ContentReference
-import com.fasterxml.jackson.databind.JsonNode
-import com.fasterxml.jackson.databind.ObjectMapper
-import com.fasterxml.jackson.databind.node.ArrayNode
-import com.fasterxml.jackson.databind.node.DoubleNode
-import com.fasterxml.jackson.databind.node.JsonNodeFactory
-import com.fasterxml.jackson.databind.node.LongNode
-import com.fasterxml.jackson.databind.node.MissingNode
-import com.fasterxml.jackson.databind.node.ObjectNode
-import com.fasterxml.jackson.databind.node.TextNode
-import com.fasterxml.jackson.databind.node.TreeTraversingParser
+import tools.jackson.core.JsonParser
+import tools.jackson.core.ObjectReadContext
+import tools.jackson.core.TokenStreamLocation
+import tools.jackson.core.io.ContentReference
+import tools.jackson.databind.DeserializationContext
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.ObjectMapper
+import tools.jackson.databind.ValueDeserializer
+import tools.jackson.databind.deser.DeserializationProblemHandler
+import tools.jackson.databind.exc.UnrecognizedPropertyException
+import tools.jackson.databind.node.ArrayNode
+import tools.jackson.databind.node.DoubleNode
+import tools.jackson.databind.node.JsonNodeFactory
+import tools.jackson.databind.node.LongNode
+import tools.jackson.databind.node.MissingNode
+import tools.jackson.databind.node.ObjectNode
+import tools.jackson.databind.node.StringNode
+import tools.jackson.databind.node.TreeTraversingParser
 import org.yaml.snakeyaml.LoaderOptions
 import org.yaml.snakeyaml.Yaml
 import org.yaml.snakeyaml.constructor.SafeConstructor
@@ -31,20 +37,25 @@ import java.util.IdentityHashMap
  */
 internal class ConfigurationTree(
 	val root: JsonNode,
-	private val locations: Map<JsonNode, JsonLocation> = emptyMap(),
+	private val locations: Map<JsonNode, TokenStreamLocation> = emptyMap(),
 ){
-	fun <T> bind(mapper: ObjectMapper, node: JsonNode, type: Class<T>): T = mapper.readValue(LocatingParser(node, mapper), type)
+	fun <T> bind(mapper: ObjectMapper, node: JsonNode, type: Class<T>): T{
+		val parser = LocatingParser(node)
+		return mapper.readerFor(type).withHandler(UnknownPropertyLocator(parser)).readValue(parser)
+	}
 
-	private inner class LocatingParser(node: JsonNode, mapper: ObjectMapper) : TreeTraversingParser(node, mapper){
-		override fun currentTokenLocation(): JsonLocation = currentNode()?.let { locations[it] } ?: JsonLocation.NA
+	private inner class LocatingParser(node: JsonNode) : TreeTraversingParser(node, ObjectReadContext.empty()){
+		override fun currentTokenLocation(): TokenStreamLocation = currentNode()?.let { locations[it] } ?: TokenStreamLocation.NA
 
-		override fun currentLocation(): JsonLocation = currentTokenLocation()
+		override fun currentLocation(): TokenStreamLocation = currentTokenLocation()
+	}
 
-		@Deprecated("Deprecated in Jackson")
-		override fun getTokenLocation(): JsonLocation = currentTokenLocation()
-
-		@Deprecated("Deprecated in Jackson")
-		override fun getCurrentLocation(): JsonLocation = currentTokenLocation()
+	/**
+	 * Jackson replays unknown properties from a buffer that doesn't know where they were read, so the failure is raised from the tree's parser instead.
+	 */
+	private class UnknownPropertyLocator(private val parser: JsonParser) : DeserializationProblemHandler(){
+		override fun handleUnknownProperty(context: DeserializationContext, p: JsonParser, deserializer: ValueDeserializer<*>?, beanOrClass: Any?, propertyName: String?): Boolean =
+			throw UnrecognizedPropertyException.from(parser, beanOrClass, propertyName, deserializer?.knownPropertyNames)
 	}
 
 	companion object{
@@ -66,7 +77,7 @@ internal class ConfigurationTree(
 		}
 
 		private class YamlConverter{
-			val locations = IdentityHashMap<JsonNode, JsonLocation>()
+			val locations = IdentityHashMap<JsonNode, TokenStreamLocation>()
 			private val nodes = JsonNodeFactory.instance
 			private val visiting = Collections.newSetFromMap(IdentityHashMap<Node, Boolean>())
 
@@ -81,7 +92,7 @@ internal class ConfigurationTree(
 						is MappingNode -> mapping(node)
 						else -> throw InvalidConfigurationException("Unsupported YAML node at ${position(node.startMark)}")
 					}
-					locations[result] = node.startMark.let { JsonLocation(ContentReference.unknown(), -1L, -1L, it.line + 1, it.column + 1) }
+					locations[result] = node.startMark.let { TokenStreamLocation(ContentReference.rawReference(true, ""), -1L, -1L, it.line + 1, it.column + 1) }
 					return result
 				}
 				finally{
@@ -92,14 +103,14 @@ internal class ConfigurationTree(
 			private fun scalar(node: ScalarNode): JsonNode{
 				val value = node.value
 				if(!node.isPlain){
-					return TextNode(value)
+					return StringNode(value)
 				}
 				return when{
 					node.tag == Tag.NULL -> nodes.nullNode()
 					node.tag == Tag.BOOL && BOOLEAN.matches(value) -> nodes.booleanNode(value.equals("true", ignoreCase = true))
 					node.tag == Tag.INT && INTEGER.matches(value) -> value.toLongOrNull()?.let(::LongNode) ?: nodes.numberNode(BigInteger(value))
 					node.tag == Tag.FLOAT && DECIMAL.matches(value) -> DoubleNode(value.toDouble())
-					else -> TextNode(value)
+					else -> StringNode(value)
 				}
 			}
 
@@ -118,11 +129,11 @@ internal class ConfigurationTree(
 					if(result.has(key.value)){
 						throw InvalidConfigurationException("Duplicate key '${key.value}' at ${position(key.startMark)}")
 					}
-					result.set<JsonNode>(key.value, convert(tuple.valueNode))
+					result.set(key.value, convert(tuple.valueNode))
 				}
 				merged.flatMap { if(it is SequenceNode) it.value else listOf(it) }.forEach { source ->
 					val values = convert(source) as? ObjectNode ?: throw InvalidConfigurationException("'<<' must be given mappings, at ${position(source.startMark)}")
-					values.properties().filter { !result.has(it.key) }.forEach { result.set<JsonNode>(it.key, it.value) }
+					values.properties().filter { !result.has(it.key) }.forEach { result.set(it.key, it.value) }
 				}
 				return result
 			}

@@ -1,13 +1,13 @@
 package fr.rakambda.filesecure.migration
 
-import com.fasterxml.jackson.core.json.JsonReadFeature
-import com.fasterxml.jackson.databind.JsonNode
-import com.fasterxml.jackson.databind.json.JsonMapper
-import com.fasterxml.jackson.databind.node.ArrayNode
-import com.fasterxml.jackson.databind.node.JsonNodeFactory
-import com.fasterxml.jackson.databind.node.ObjectNode
-import com.fasterxml.jackson.dataformat.yaml.YAMLGenerator
-import com.fasterxml.jackson.dataformat.yaml.YAMLMapper
+import tools.jackson.core.json.JsonReadFeature
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.json.JsonMapper
+import tools.jackson.databind.node.ArrayNode
+import tools.jackson.databind.node.JsonNodeFactory
+import tools.jackson.databind.node.ObjectNode
+import tools.jackson.dataformat.yaml.YAMLWriteFeature
+import tools.jackson.dataformat.yaml.YAMLMapper
 import fr.rakambda.filesecure.config.Configuration
 import java.util.Locale
 import java.util.regex.Pattern
@@ -32,14 +32,14 @@ class ConfigMigrator{
 		for(source in sources){
 			val root = source.content
 			val known = setOf("rules", "conversions")
-			if(root.fieldNames().asSequence().none { it in known }){
+			if(root.propertyNames().asSequence().none { it in known }){
 				throw IllegalArgumentException("${source.name} is neither a FileSecure (rules) nor a MediaConverter (conversions) configuration")
 			}
 			warnUnknown(root, known, source.name)
 			root.path("rules").forEachIndexed { index, rule -> pipelines.add(migrateRule(rule, "${source.name} rule #${index + 1}")) }
 			root.path("conversions").forEachIndexed { index, conversion -> pipelines.add(migrateConversion(conversion, "${source.name} conversion #${index + 1}")) }
 		}
-		val yaml = YAML_WRITER.writeValueAsString(nodes.objectNode().set<ObjectNode>("pipelines", pipelines))
+		val yaml = YAML_WRITER.writeValueAsString(nodes.objectNode().set("pipelines", pipelines))
 		Configuration.parse(yaml)
 		return yaml
 	}
@@ -48,13 +48,13 @@ class ConfigMigrator{
 		warnUnknown(rule, RULE_KEYS, name)
 		val pipeline = nodes.objectNode()
 		pipeline.put("name", name)
-		pipeline.set<JsonNode>("mappings", migrateMappings(rule.path("mappings"), name))
+		pipeline.set("mappings", migrateMappings(rule.path("mappings"), name))
 
 		val scan = nodes.objectNode()
-		rule.get("maxDepth")?.let { scan.set<JsonNode>("maxDepth", it) }
-		rule.get("folderExcludes")?.takeIf { it.size() > 0 }?.let { scan.set<JsonNode>("excludedFolders", it) }
+		rule.get("maxDepth")?.let { scan.set("maxDepth", it) }
+		rule.get("folderExcludes")?.takeIf { it.size() > 0 }?.let { scan.set("excludedFolders", it) }
 		if(!scan.isEmpty){
-			pipeline.set<JsonNode>("scan", scan)
+			pipeline.set("scan", scan)
 		}
 
 		val stages = nodes.arrayNode()
@@ -62,12 +62,12 @@ class ConfigMigrator{
 		val excludes = rule.path("excludes")
 		if(includes.size() > 0 || excludes.size() > 0){
 			val filter = stages.addObject().put("type", "NameFilter")
-			if(includes.size() > 0) filter.set<JsonNode>("includes", includes)
-			if(excludes.size() > 0) filter.set<JsonNode>("excludes", excludes)
+			if(includes.size() > 0) filter.set("includes", includes)
+			if(excludes.size() > 0) filter.set("excludes", excludes)
 		}
 		stages.addAll(migrateTransformers(withoutUselessNoRename(rule.path("fileTransformers"), name), FILE_TRANSFORMERS, name, "file transformer"))
 		if(stages.size() > 0){
-			pipeline.set<JsonNode>("stages", stages)
+			pipeline.set("stages", stages)
 		}
 
 		val operation = rule.path("operation").asText("NONE").uppercase(Locale.ROOT)
@@ -87,7 +87,7 @@ class ConfigMigrator{
 
 		val folderActions = migrateTransformers(rule.path("folderTransformers"), FOLDER_TRANSFORMERS, name, "folder transformer")
 		if(folderActions.size() > 0){
-			pipeline.set<JsonNode>("folderActions", folderActions)
+			pipeline.set("folderActions", folderActions)
 		}
 		if(folderActions.any { it.path("type").asText() == "DeleteIfEmpty" && it.path("depth").asInt(1) <= 1 }){
 			_warnings += "$name: DeleteIfEmpty used to delete the input folder itself once empty, it now keeps it"
@@ -99,7 +99,7 @@ class ConfigMigrator{
 	 * NoRename comes last (highest priority), it only does something when a stage before it renamed the file.
 	 */
 	private fun withoutUselessNoRename(transformers: JsonNode, name: String): JsonNode{
-		val types = transformers.map { it.path("name").asText() }
+		val types = transformers.values().map { it.path("name").asText() }
 		if("NoRenameTransformer" !in types || types.any { it in RENAME_TRANSFORMERS }){
 			return transformers
 		}
@@ -121,7 +121,7 @@ class ConfigMigrator{
 			}
 			warnUnknown(transformer, definition.parameters + "name", "$name $oldType")
 			val node = nodes.objectNode().put("type", definition.newType)
-			definition.parameters.forEach { parameter -> transformer.get(parameter)?.let { node.set<JsonNode>(parameter, it) } }
+			definition.parameters.forEach { parameter -> transformer.get(parameter)?.let { node.set(parameter, it) } }
 			definition.priority to node
 		}
 		if(migrated.size > 1){
@@ -135,8 +135,8 @@ class ConfigMigrator{
 		warnUnknown(conversion, CONVERSION_KEYS, name)
 		val pipeline = nodes.objectNode()
 		pipeline.put("name", name)
-		conversion.get("enabled")?.let { pipeline.set<JsonNode>("enabled", it) }
-		pipeline.set<JsonNode>("mappings", nodes.arrayNode().add(migrateMapping(conversion, name)))
+		conversion.get("enabled")?.let { pipeline.set("enabled", it) }
+		pipeline.set("mappings", nodes.arrayNode().add(migrateMapping(conversion, name)))
 
 		val scan = pipeline.putObject("scan").put("skipHidden", true)
 		val excluded = conversion.path("excluded")
@@ -150,24 +150,24 @@ class ConfigMigrator{
 			val array = convert.putArray("processors")
 			processors.forEach { array.add(it.asText().uppercase(Locale.ROOT)) }
 		}
-		conversion.path("extensions").takeIf { it.size() > 0 }?.let { convert.set<JsonNode>("extensions", it) }
+		conversion.path("extensions").takeIf { it.size() > 0 }?.let { convert.set("extensions", it) }
 		conversion.path("filters").takeIf { it.size() > 0 }?.let { filters ->
 			val array = convert.putArray("filters")
 			filters.forEach { filter ->
 				warnUnknown(filter, setOf("name", "value"), "$name filter")
 				array.addObject()
 					.put("type", filter.path("name").asText())
-					.set<JsonNode>("value", filter.path("value"))
+					.set("value", filter.path("value"))
 			}
 		}
 		convert.put("unhandled", "SKIP")
-		conversion.get("database")?.let { convert.set<JsonNode>("cache", it) }
+		conversion.get("database")?.let { convert.set("cache", it) }
 
 		// The output was never overwritten: kept as is when copying, and the conversion failed when moving
 		val deleteInput = conversion.path("deleteInput").asBoolean(true)
 		pipeline.put("operation", if(deleteInput) "MOVE" else "COPY")
 		pipeline.put("conflict", "SKIP")
-		conversion.get("temp")?.let { pipeline.set<JsonNode>("temp", it) }
+		conversion.get("temp")?.let { pipeline.set("temp", it) }
 		return pipeline
 	}
 
@@ -175,7 +175,7 @@ class ConfigMigrator{
 		if(mappings.size() == 0){
 			throw IllegalArgumentException("$name has no mappings")
 		}
-		return nodes.arrayNode().addAll(mappings.map { migrateMapping(it, name) })
+		return nodes.arrayNode().addAll(mappings.values().map { migrateMapping(it, name) })
 	}
 
 	private fun migrateMapping(mapping: JsonNode, name: String): ObjectNode{
@@ -185,7 +185,7 @@ class ConfigMigrator{
 	}
 
 	private fun warnUnknown(node: JsonNode, known: Set<String>, name: String){
-		node.fieldNames().asSequence()
+		node.propertyNames().asSequence()
 			.filter { it !in known }
 			.forEach { _warnings += "$name: unknown key '$it' was ignored by the previous version, it is dropped" }
 	}
@@ -196,8 +196,8 @@ class ConfigMigrator{
 
 	companion object{
 		private val YAML_WRITER = YAMLMapper.builder()
-			.enable(YAMLGenerator.Feature.MINIMIZE_QUOTES)
-			.disable(YAMLGenerator.Feature.WRITE_DOC_START_MARKER)
+			.enable(YAMLWriteFeature.MINIMIZE_QUOTES)
+			.disable(YAMLWriteFeature.WRITE_DOC_START_MARKER)
 			.build()
 			.writer()
 		
