@@ -1,10 +1,10 @@
 package fr.rakambda.filesecure.config
 
-import com.fasterxml.jackson.databind.JsonMappingException
-import com.fasterxml.jackson.databind.JsonNode
-import com.fasterxml.jackson.databind.ObjectMapper
-import com.fasterxml.jackson.databind.node.ArrayNode
-import com.fasterxml.jackson.databind.node.ObjectNode
+import tools.jackson.databind.DatabindException
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.ObjectMapper
+import tools.jackson.databind.node.ArrayNode
+import tools.jackson.databind.node.ObjectNode
 
 private const val DEFAULTS = "defaults"
 internal const val USE_DEFAULTS = "useDefaults"
@@ -18,7 +18,7 @@ private const val SCAN = "scan"
  * doesn't set them.
  *
  * @throws InvalidConfigurationException If `defaults` or `useDefaults` is misused.
- * @throws JsonMappingException If `defaults` isn't a valid pipeline.
+ * @throws DatabindException If `defaults` isn't a valid pipeline.
  */
 internal fun applyDefaults(tree: ConfigurationTree, mapper: ObjectMapper){
 	val root = tree.root as? ObjectNode ?: return
@@ -50,8 +50,9 @@ private fun validateDefaults(defaults: JsonNode, tree: ConfigurationTree, mapper
 	try{
 		tree.bind(mapper, defaults, Pipeline::class.java)
 	}
-	catch(e: JsonMappingException){
-		throw JsonMappingException.wrapWithPath(e, Configuration::class.java, DEFAULTS)
+	catch(e: DatabindException){
+		e.prependPath(Configuration::class.java, DEFAULTS)
+		throw e
 	}
 }
 
@@ -62,9 +63,9 @@ private fun merge(defaults: ObjectNode, pipeline: ObjectNode){
 	defaults.properties().forEach { (key, value) ->
 		val own = pipeline.get(key)
 		when{
-			own == null -> pipeline.set<JsonNode>(key, value)
-			key in LIST_KEYS && own is ArrayNode && value is ArrayNode -> pipeline.set<JsonNode>(key, pipeline.arrayNode().addAll(value).addAll(own))
-			key == SCAN && own is ObjectNode && value is ObjectNode -> pipeline.set<JsonNode>(key, pipeline.objectNode().setAll<ObjectNode>(value).setAll<JsonNode>(own))
+			own == null -> pipeline.set(key, value)
+			key in LIST_KEYS && own is ArrayNode && value is ArrayNode -> pipeline.set(key, pipeline.arrayNode().addAll(value).addAll(own))
+			key == SCAN && own is ObjectNode && value is ObjectNode -> pipeline.set(key, pipeline.objectNode().setAll(value).setAll(own))
 		}
 	}
 }

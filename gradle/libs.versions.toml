@@ -6,7 +6,7 @@ log4j2-version = "2.26.1"
 kotlin-logging-version = "8.0.7"
 clikt-version = "5.2.1"
 mordant-version = "3.1.1"
-jackson-version = "2.23.0"
+jackson-version = "3.3.1"
 metadata-extractor-version = "2.22.0"
 pointlocation6709-version = "5.0.1"
 timeshape-version = "2026b.29"
@@ -31,12 +31,12 @@ log4j2-json = { group = "org.apache.logging.log4j", name = "log4j-layout-templat
 kotlinLogging = { group = "io.github.oshai", name = "kotlin-logging-jvm", version.ref = "kotlin-logging-version" }
 clikt = { group = "com.github.ajalt.clikt", name = "clikt", version.ref = "clikt-version" }
 mordant = { group = "com.github.ajalt.mordant", name = "mordant", version.ref = "mordant-version" }
-jacksonBom = { group = "com.fasterxml.jackson", name = "jackson-bom", version.ref = "jackson-version" }
-jackson-core = { group = "com.fasterxml.jackson.core", name = "jackson-core" }
+jacksonBom = { group = "tools.jackson", name = "jackson-bom", version.ref = "jackson-version" }
+jackson-core = { group = "tools.jackson.core", name = "jackson-core" }
 jackson-annotations = { group = "com.fasterxml.jackson.core", name = "jackson-annotations" }
-jackson-databind = { group = "com.fasterxml.jackson.core", name = "jackson-databind" }
-jackson-kotlin = { group = "com.fasterxml.jackson.module", name = "jackson-module-kotlin" }
-jackson-yaml = { group = "com.fasterxml.jackson.dataformat", name = "jackson-dataformat-yaml" }
+jackson-databind = { group = "tools.jackson.core", name = "jackson-databind" }
+jackson-kotlin = { group = "tools.jackson.module", name = "jackson-module-kotlin" }
+jackson-yaml = { group = "tools.jackson.dataformat", name = "jackson-dataformat-yaml" }
 metadataExtractor = { group = "com.drewnoakes", name = "metadata-extractor", version.ref = "metadata-extractor-version" }
 pointLocation = { group = "us.fatehi", name = "pointlocation6709", version.ref = "pointlocation6709-version" }
 timeshape = { group = "net.iakovlev", name = "timeshape", version.ref = "timeshape-version" }

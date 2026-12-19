@@ -1,8 +1,8 @@
 package fr.rakambda.filesecure.config
 
 import com.fasterxml.jackson.annotation.JsonSubTypes
-import com.fasterxml.jackson.databind.JsonNode
-import com.fasterxml.jackson.databind.ObjectMapper
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.ObjectMapper
 import fr.rakambda.filesecure.conversion.ProbeFilter
 import fr.rakambda.filesecure.conversion.ProcessorType
 import fr.rakambda.filesecure.folder.FolderAction
@@ -69,7 +69,7 @@ class ConfigSchemaTest{
 		assertThat(enumValues(definition["properties"]["type"])).containsExactlyInAnyOrderElementsOf(subTypes.keys)
 		assertThat(required(definition)).containsExactly("type")
 
-		val variants = definition["oneOf"].map(::resolve).associateBy { it["properties"]["type"]["const"].asText() }
+		val variants = definition["oneOf"].values().map(::resolve).associateBy { it["properties"]["type"]["const"].asText() }
 		assertThat(variants.keys).containsExactlyInAnyOrderElementsOf(subTypes.keys)
 		subTypes.forEach { (type, kClass) ->
 			val variant = variants.getValue(type)
@@ -106,9 +106,9 @@ class ConfigSchemaTest{
 
 	private fun properties(node: JsonNode): Map<String, JsonNode> = node["properties"].properties().associate { it.key to it.value }
 
-	private fun required(node: JsonNode): List<String> = node["required"]?.map { it.asText() } ?: emptyList()
+	private fun required(node: JsonNode): List<String> = node["required"]?.values()?.map { it.asText() } ?: emptyList()
 
-	private fun enumValues(node: JsonNode): List<String> = node["enum"].map { it.asText() }
+	private fun enumValues(node: JsonNode): List<String> = node["enum"].values().map { it.asText() }
 
 	private fun assertStrictObject(node: JsonNode, keys: List<String>){
 		assertThat(properties(node).keys).containsExactlyInAnyOrderElementsOf(keys)
