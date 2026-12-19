@@ -1,6 +1,6 @@
 package fr.rakambda.filesecure.config
 
-import com.fasterxml.jackson.databind.exc.UnrecognizedPropertyException
+import tools.jackson.databind.exc.UnrecognizedPropertyException
 import fr.rakambda.filesecure.conversion.LengthMoreThan
 import fr.rakambda.filesecure.conversion.ProcessorType
 import fr.rakambda.filesecure.folder.DeleteChildren

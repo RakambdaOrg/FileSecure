@@ -1,10 +1,10 @@
 package fr.rakambda.filesecure.config
 
-import com.fasterxml.jackson.databind.JsonNode
-import com.fasterxml.jackson.databind.node.ArrayNode
-import com.fasterxml.jackson.databind.node.JsonNodeFactory
-import com.fasterxml.jackson.databind.node.ObjectNode
-import com.fasterxml.jackson.databind.node.TextNode
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.node.ArrayNode
+import tools.jackson.databind.node.JsonNodeFactory
+import tools.jackson.databind.node.ObjectNode
+import tools.jackson.databind.node.StringNode
 import com.networknt.schema.InputFormat
 import com.networknt.schema.SchemaRegistry
 import com.networknt.schema.SpecificationVersion
@@ -141,7 +141,7 @@ class ConfigSchemaValidationTest{
 					when{
 						key !in ENUM_KEYS -> canonicalEnums(value)
 						value.isTextual -> node.put(key, value.asText().uppercase(Locale.ROOT))
-						value is ArrayNode -> value.forEachIndexed { index, item -> value.set(index, TextNode(item.asText().uppercase(Locale.ROOT))) }
+						value is ArrayNode -> value.forEachIndexed { index, item -> value.set(index, StringNode(item.asText().uppercase(Locale.ROOT))) }
 					}
 				}
 				is ArrayNode -> node.forEach { canonicalEnums(it) }

@@ -27,6 +27,7 @@ dependencies {
     implementation(libs.clikt)
     implementation(libs.mordant)
     implementation(libs.bundles.jackson)
+    implementation(libs.snakeyaml)
 
     implementation(libs.pointLocation)
     implementation(libs.timeshape)
