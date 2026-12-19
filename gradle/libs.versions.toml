@@ -7,7 +7,6 @@ kotlin-logging-version = "8.0.7"
 clikt-version = "5.2.1"
 mordant-version = "3.1.1"
 jackson-version = "3.3.1"
-snakeyaml-version = "2.7"
 metadata-extractor-version = "2.22.0"
 pointlocation6709-version = "5.0.1"
 timeshape-version = "2026b.29"
@@ -38,7 +37,6 @@ jackson-annotations = { group = "com.fasterxml.jackson.core", name = "jackson-an
 jackson-databind = { group = "tools.jackson.core", name = "jackson-databind" }
 jackson-kotlin = { group = "tools.jackson.module", name = "jackson-module-kotlin" }
 jackson-yaml = { group = "tools.jackson.dataformat", name = "jackson-dataformat-yaml" }
-snakeyaml = { group = "org.yaml", name = "snakeyaml", version.ref = "snakeyaml-version" }
 metadataExtractor = { group = "com.drewnoakes", name = "metadata-extractor", version.ref = "metadata-extractor-version" }
 pointLocation = { group = "us.fatehi", name = "pointlocation6709", version.ref = "pointlocation6709-version" }
 timeshape = { group = "net.iakovlev", name = "timeshape", version.ref = "timeshape-version" }

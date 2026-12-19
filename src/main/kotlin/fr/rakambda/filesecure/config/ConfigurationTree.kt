@@ -18,15 +18,13 @@ import tools.jackson.databind.node.MissingNode
 import tools.jackson.databind.node.ObjectNode
 import tools.jackson.databind.node.StringNode
 import tools.jackson.databind.node.TreeTraversingParser
-import org.yaml.snakeyaml.LoaderOptions
-import org.yaml.snakeyaml.Yaml
-import org.yaml.snakeyaml.constructor.SafeConstructor
-import org.yaml.snakeyaml.error.Mark
-import org.yaml.snakeyaml.nodes.MappingNode
-import org.yaml.snakeyaml.nodes.Node
-import org.yaml.snakeyaml.nodes.ScalarNode
-import org.yaml.snakeyaml.nodes.SequenceNode
-import org.yaml.snakeyaml.nodes.Tag
+import org.snakeyaml.engine.v2.api.LoadSettings
+import org.snakeyaml.engine.v2.api.lowlevel.Compose
+import org.snakeyaml.engine.v2.nodes.MappingNode
+import org.snakeyaml.engine.v2.nodes.Node
+import org.snakeyaml.engine.v2.nodes.ScalarNode
+import org.snakeyaml.engine.v2.nodes.SequenceNode
+import org.snakeyaml.engine.v2.nodes.Tag
 import java.io.Reader
 import java.math.BigInteger
 import java.util.Collections
@@ -68,10 +66,8 @@ internal class ConfigurationTree(
 		 * `false` are booleans, other YAML 1.1 forms (`yes`, `on`, dates, octal numbers...) stay text.
 		 */
 		fun readYaml(reader: Reader): ConfigurationTree{
-			val options = LoaderOptions().apply {
-				maxAliasesForCollections = 1000
-			}
-			val document = Yaml(SafeConstructor(options)).compose(reader) ?: return ConfigurationTree(MissingNode.getInstance())
+			val settings = LoadSettings.builder().setMaxAliasesForCollections(1000).build()
+			val document = Compose(settings).composeReader(reader).orElse(null) ?: return ConfigurationTree(MissingNode.getInstance())
 			val converter = YamlConverter()
 			return ConfigurationTree(converter.convert(document), converter.locations)
 		}
@@ -83,16 +79,16 @@ internal class ConfigurationTree(
 
 			fun convert(node: Node): JsonNode{
 				if(!visiting.add(node)){
-					throw InvalidConfigurationException("Recursive alias at ${position(node.startMark)}")
+					throw InvalidConfigurationException("Recursive alias at ${position(node)}")
 				}
 				try{
 					val result = when(node){
 						is ScalarNode -> scalar(node)
 						is SequenceNode -> nodes.arrayNode().addAll(node.value.map(::convert))
 						is MappingNode -> mapping(node)
-						else -> throw InvalidConfigurationException("Unsupported YAML node at ${position(node.startMark)}")
+						else -> throw InvalidConfigurationException("Unsupported YAML node at ${position(node)}")
 					}
-					locations[result] = node.startMark.let { TokenStreamLocation(ContentReference.rawReference(true, ""), -1L, -1L, it.line + 1, it.column + 1) }
+					locations[result] = node.startMark.get().let { TokenStreamLocation(ContentReference.rawReference(true, ""), -1L, -1L, it.line + 1, it.column + 1) }
 					return result
 				}
 				finally{
@@ -119,26 +115,26 @@ internal class ConfigurationTree(
 				val merged = mutableListOf<Node>()
 				for(tuple in node.value){
 					val key = tuple.keyNode
-					if(key.tag == Tag.MERGE){
+					if(key is ScalarNode && key.isPlain && key.value == "<<"){
 						merged += tuple.valueNode
 						continue
 					}
 					if(key !is ScalarNode){
-						throw InvalidConfigurationException("Keys must be plain values, at ${position(key.startMark)}")
+						throw InvalidConfigurationException("Keys must be plain values, at ${position(key)}")
 					}
 					if(result.has(key.value)){
-						throw InvalidConfigurationException("Duplicate key '${key.value}' at ${position(key.startMark)}")
+						throw InvalidConfigurationException("Duplicate key '${key.value}' at ${position(key)}")
 					}
 					result.set(key.value, convert(tuple.valueNode))
 				}
 				merged.flatMap { if(it is SequenceNode) it.value else listOf(it) }.forEach { source ->
-					val values = convert(source) as? ObjectNode ?: throw InvalidConfigurationException("'<<' must be given mappings, at ${position(source.startMark)}")
+					val values = convert(source) as? ObjectNode ?: throw InvalidConfigurationException("'<<' must be given mappings, at ${position(source)}")
 					values.properties().filter { !result.has(it.key) }.forEach { result.set(it.key, it.value) }
 				}
 				return result
 			}
 
-			private fun position(mark: Mark): String = "line ${mark.line + 1}, column ${mark.column + 1}"
+			private fun position(node: Node): String = node.startMark.map { "line ${it.line + 1}, column ${it.column + 1}" }.orElse("unknown position")
 		}
 	}
 }
